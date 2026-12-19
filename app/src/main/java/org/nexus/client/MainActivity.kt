@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,17 +36,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.nexus.client.core.FeatureModule
 import org.nexus.client.core.ModuleRegistry
+import org.nexus.client.monitoring.DeviceMetrics
+import org.nexus.client.monitoring.DeviceMetricsReader
 
 private val Background = Color(0xFF080D18)
 private val Panel = Color(0xCC111C2D)
@@ -69,8 +74,10 @@ private fun NexusApp() {
                 NavigationBarItem(selectedTab == 0, { selectedTab = 0 },
                     icon = { Icon(Icons.Default.Dashboard, contentDescription = "Dashboard") }, label = { Text("Home") })
                 NavigationBarItem(selectedTab == 1, { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Extension, contentDescription = "Módulos") }, label = { Text("Módulos") })
+                    icon = { Icon(Icons.Default.Speed, contentDescription = "Desempenho") }, label = { Text("Stats") })
                 NavigationBarItem(selectedTab == 2, { selectedTab = 2 },
+                    icon = { Icon(Icons.Default.Extension, contentDescription = "Módulos") }, label = { Text("Módulos") })
+                NavigationBarItem(selectedTab == 3, { selectedTab = 3 },
                     icon = { Icon(Icons.Default.Settings, contentDescription = "Configurações") }, label = { Text("Ajustes") })
             }
         }
@@ -81,8 +88,9 @@ private fun NexusApp() {
             ).padding(padding)
         ) {
             when (selectedTab) {
-                0 -> DashboardScreen { selectedTab = 1 }
-                1 -> ModulesScreen()
+                0 -> DashboardScreen { selectedTab = 2 }
+                1 -> PerformanceScreen()
+                2 -> ModulesScreen()
                 else -> SettingsScreen()
             }
         }
@@ -110,7 +118,7 @@ private fun DashboardScreen(onOpenModules: () -> Unit) {
             GlassPanel {
                 Text("BEM-VINDO AO NEXUS", color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp)
                 Text("Seu espaço. Seu controle.", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                Text("A fundação do aplicativo está pronta para receber os próximos componentes.",
+                Text("Seu painel de ferramentas e métricas do dispositivo.",
                     color = Muted, fontSize = 13.sp)
                 Button(onClick = onOpenModules,
                     colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
@@ -124,19 +132,68 @@ private fun DashboardScreen(onOpenModules: () -> Unit) {
             GlassPanel {
                 StatusLine("App Android", "Estrutura inicial", true)
                 StatusLine("Interface Compose", "Dashboard inicial", true)
+                StatusLine("Métricas locais", "Disponível", true)
                 StatusLine("Integração de conta", "Pendente", false)
-                StatusLine("Monitoramento", "Próxima etapa", false)
             }
         }
         item {
             Text("DESTAQUE", color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp)
             GlassPanel {
                 Text("Performance Monitor", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text("Painel de métricas do dispositivo e do próprio aplicativo, sem alterar outros processos.",
+                Text("Memória do app, memória disponível e estado térmico informado pelo Android.",
                     color = Muted, fontSize = 13.sp)
             }
         }
         item { Spacer(Modifier.height(12.dp)) }
+    }
+}
+
+@Composable
+private fun PerformanceScreen() {
+    val context = LocalContext.current
+    val reader = remember(context) { DeviceMetricsReader(context) }
+    var metrics by remember { mutableStateOf(reader.read()) }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Spacer(Modifier.height(24.dp))
+            Text("PERFORMANCE", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Leitura local fornecida pelo Android", color = Muted, fontSize = 13.sp)
+        }
+        item {
+            GlassPanel {
+                MetricLine("Memória usada pelo NEXUS", "${metrics.appMemoryMb} MB")
+                MetricLine("Memória disponível", "${metrics.availableMemoryMb} MB")
+                MetricLine("Memória total", "${metrics.totalMemoryMb} MB")
+                MetricLine("Estado térmico", metrics.thermalStatus)
+                MetricLine("Android API", metrics.sdkLevel.toString())
+                MetricLine("Alerta de pouca memória", if (metrics.memoryLow) "Ativo" else "Não")
+            }
+        }
+        item {
+            Button(
+                onClick = { metrics = reader.read() },
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Background),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Atualizar métricas", fontWeight = FontWeight.Bold)
+            }
+        }
+        item {
+            Text(
+                "Observação: o estado térmico é uma classificação do sistema, não uma leitura direta da temperatura em °C. As métricas não acessam nem modificam outros aplicativos.",
+                color = Muted, fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), color = Muted, fontSize = 13.sp)
+        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
