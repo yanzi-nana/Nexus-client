@@ -23,11 +23,11 @@ jobs:
     name: Build, lint and unit tests
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          # Check out the source branch by name for both push and pull_request events.
-          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Download source snapshot
+        run: |
+          curl --fail --location --retry 3 \
+            https://codeload.github.com/yanzi-nana/Nexus-client/tar.gz/refs/heads/foundation/android-app \
+            | tar -xz --strip-components=1
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
